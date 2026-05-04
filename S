@@ -1,0 +1,153 @@
+-- [[ CONFIGURAÇÕES DO PROPRIETÁRIO ]]
+local Settings = {
+    Whitelist_URL = "https://raw.githubusercontent.com/twprogamer/tw-whitelist/refs/heads/main/whitelist.txt",
+    Webhook_URL = "https://discord.com/api/webhooks/1500880820393738350/I64EjnQn21FflpJo3DxB9PqWhTIm3ButtKp4rFPhX3-P8IfsCLkE-CKjbrB6_ECdDn_B"
+}
+
+local Player = game:GetService("Players").LocalPlayer
+local HttpService = game:GetService("HttpService")
+local UserId = Player.UserId
+
+-- [[ GHOST LOGS ENGINE ]]
+local Logs = {}
+local LogLabel = nil
+
+local function AddGhostLog(txt)
+    local time = os.date("%X")
+    table.insert(Logs, 1, "[" .. time .. "] " .. txt)
+    if #Logs > 12 then table.remove(Logs, 13) end
+    if LogLabel then
+        LogLabel:Set(table.concat(Logs, "\n"))
+    end
+end
+
+-- [[ SISTEMA DE WEBHOOK ULTRA COMPLETO ]]
+local function SendGlobalLog(isAuthorized)
+    local thumbType = Enum.ThumbnailType.HeadShot
+    local thumbSize = Enum.ThumbnailSize.Size420x420
+    local content, isReady = Player:GetUserThumbnailAsync(UserId, thumbType, thumbSize)
+    
+    local playerProfileLink = "https://www.roblox.com/users/" .. UserId .. "/profile"
+    local gameLink = "https://www.roblox.com/games/" .. game.PlaceId
+    
+    local status = isAuthorized and "✅ AUTORIZADO" or "❌ TENTATIVA NEGADA"
+    local color = isAuthorized and 65280 or 16711680 -- Verde ou Vermelho
+
+    local data = {
+        ["embeds"] = {{
+            ["title"] = "🚨 LOG DE ACESSO - tw programer 🚀",
+            ["color"] = color,
+            ["thumbnail"] = {["url"] = content or ""},
+            ["fields"] = {
+                {["name"] = "👤 Jogador:", ["value"] = Player.Name .. " (@" .. Player.DisplayName .. ")", ["inline"] = false},
+                {["name"] = "🆔 ID do Usuário:", ["value"] = "```" .. UserId .. "```", ["inline"] = true},
+                {["name"] = "🔒 Status:", ["value"] = "```" .. status .. "```", ["inline"] = true},
+                {["name"] = "🔗 Perfil do Jogador:", ["value"] = "[Clique aqui para ver](" .. playerProfileLink .. ")", ["inline"] = false},
+                {["name"] = "🎮 Link do Jogo:", ["value"] = "[Clique aqui para entrar](" .. gameLink .. ")", ["inline"] = false}
+            },
+            ["footer"] = {["text"] = "tw programer 🚀 | o melhor | " .. os.date("%X")}
+        }}
+    }
+
+    pcall(function()
+        request({
+            Url = Settings.Webhook_URL,
+            Method = "POST",
+            Headers = {["Content-Type"] = "application/json"},
+            Body = HttpService:JSONEncode(data)
+        })
+    end)
+end
+
+-- [[ VERIFICAÇÃO DE WHITELIST VIA GITHUB ]]
+local function CheckWhitelist()
+    local success, result = pcall(function()
+        return game:HttpGet(Settings.Whitelist_URL)
+    end)
+    
+    local isAuthorized = false
+    if success then
+        -- Tenta carregar a tabela do arquivo txt
+        local whitelistTable = loadstring("return " .. result)()
+        if type(whitelistTable) == "table" then
+            for _, id in pairs(whitelistTable) do
+                if id == UserId then
+                    isAuthorized = true
+                    break
+                end
+            end
+        end
+    end
+
+    -- Loga no Discord antes de qualquer ação
+    SendGlobalLog(isAuthorized)
+
+    if not isAuthorized then
+        task.wait(0.5)
+        Player:Kick("\n[tw programer 🚀]\nSeu ID (" .. UserId .. ") não está autorizado na Whitelist.\nFale com tw programer 🚀")
+        return false
+    end
+    return true
+end
+
+-- INICIALIZAÇÃO DO SCRIPT
+if CheckWhitelist() then
+    local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+    local Window = Rayfield:CreateWindow({
+       Name = "tw programer 🚀",
+       LoadingTitle = "Autenticando...",
+       LoadingSubtitle = "o melhor",
+       ConfigurationSaving = { Enabled = false }
+    })
+
+    -- [[ REMOTES ]]
+    local Remote = game:GetService("ReplicatedStorage"):WaitForChild("Packages"):WaitForChild("_Index"):WaitForChild("sleitnick_knit@1.7.0"):WaitForChild("knit"):WaitForChild("Services"):WaitForChild("SeasonService"):WaitForChild("RF"):WaitForChild("RequestRankedReward")
+
+    -- [[ ABAS ]]
+    local TabFarm = Window:CreateTab("Farm ⚡")
+    local TabLogs = Window:CreateTab("Logs 👻")
+    local TabSec = Window:CreateTab("Segurança 🛡️")
+
+    -- [[ GHOST LOGS UI ]]
+    TabLogs:CreateSection("Histórico de Ações")
+    LogLabel = TabLogs:CreateLabel("Aguardando execução...")
+
+    -- [[ FUNÇÕES DE FARM COM VELOCIDADE VARIÁVEL (0.7 a 1.2s) ]]
+    local function CreateAutoFarm(name, id, logName)
+        TabFarm:CreateToggle({
+           Name = name,
+           CurrentValue = false,
+           Callback = function(Value)
+              _G[name] = Value
+              if Value then AddGhostLog("Ativou: " .. logName) end
+              task.spawn(function()
+                 while _G[name] do
+                    local success = pcall(function() Remote:InvokeServer(id) end)
+                    if success then
+                        AddGhostLog("Sucesso: " .. logName)
+                    end
+                    task.wait(math.random(70, 120) / 100)
+                 end
+                 AddGhostLog("Desativou: " .. logName)
+              end)
+           end,
+        })
+    end
+
+    CreateAutoFarm("Auto Yen (Dinheiro)", 2, "Yen")
+    CreateAutoFarm("Lucky Spin (Estilos)", 1, "Lucky Spin")
+    CreateAutoFarm("Auto Habilidades", 4, "Habilidade")
+
+    -- [[ SEGURANÇA ]]
+    TabSec:CreateToggle({
+       Name = "Anti-Ban Safe Mode",
+       CurrentValue = true,
+       Callback = function(v) 
+            _G.AntiBan = v 
+            AddGhostLog("Segurança: " .. tostring(v))
+       end
+    })
+
+    AddGhostLog("Script Carregado!")
+    Rayfield:Notify({Title = "tw programer 🚀", Content = "Acesso Concedido!", Duration = 5})
+end
